@@ -13,6 +13,8 @@ import * as multer from 'multer';
 import { PhotoPaginationDto } from './dto/photo-pagination.dto';
 import { SkipApiLogging } from '../Global/decorators/skip-api-logging.decorator';
 
+//https://www.figma.com/design/0TwdYw8a8f4IqLFVTyHJqL/minomp-app?node-id=58-3686&t=U0myOg4mne70ohMD-0
+
 @Controller('users')
 export class UsersController {
   constructor(private readonly usersService: UsersService) {}
