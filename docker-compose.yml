@@ -1,0 +1,125 @@
+# ==============================================================================
+# MINOMP LOCAL DEVELOPMENT DOCKER COMPOSE CONFIGURATION
+# ==============================================================================
+
+version: '3.8'
+
+services:
+  # ----------------------------------------------------------------------------
+  # Backend API Application Service
+  # ----------------------------------------------------------------------------
+  minomp-app:
+    # Set custom container name for easy docker CLI identification
+    container_name: minomp-app-dev
+    
+    # Build configuration to build Dockerfile locally
+    build:
+      context: .
+      dockerfile: Dockerfile
+      
+    # Map port 3000 on the host to port 3000 inside the container.
+    # - HOST PORT: 3000 (accessible on host browser / Postman)
+    # - CONTAINER PORT: 3000 (NestJS listening port)
+    ports:
+      - "3000:3000"
+      
+    # Define dependency requirements.
+    # - Ensures minomp-db service starts before minomp-app starts.
+    # - condition: service_healthy ensures app doesn't attempt connection
+    #   until MySQL is completely ready to receive SQL packets.
+    depends_on:
+      minomp-db:
+        condition: service_healthy
+        
+    # Environment variables injected directly into the application process.
+    # - DB_HOST: minomp-db (points to the database service name in docker-compose network)
+    # - DB_PORT: 3306 (internal port of MySQL container)
+    # - DB_USER: minomp_user (authenticated MySQL user)
+    # - DB_PASS: minomp_password (matching MySQL credentials)
+    # - DB_NAME: minomp_db (target database)
+    # - PORT: 3000 (port bound by NestJS listen method)
+    environment:
+      - PORT=3000
+      - DB_HOST=minomp-db
+      - DB_PORT=3306
+      - DB_USER=minomp_user
+      - DB_PASS=minomp_password
+      - DB_NAME=minomp_db
+      - SECRET_KEY=minomp_local_dev_secret_key_123456789
+      - NODE_ENV=development
+      
+    # Restart policy.
+    # - 'on-failure': restarts container automatically if app process crashes (exit code != 0).
+    # - Helps keep development process running without manual start commands.
+    restart: on-failure
+    
+    # Assign container to the shared bridge network to allow DNS resolution to the DB.
+    networks:
+      - minomp-network
+
+  # ----------------------------------------------------------------------------
+  # Database Service (MySQL 8.0)
+  # ----------------------------------------------------------------------------
+  minomp-db:
+    # Set custom container name for easy database CLI administration
+    container_name: minomp-db-dev
+    
+    # Use MySQL 8.0 image as specified by the DBA requirements.
+    image: mysql:8.0
+    
+    # Map port 3306 on the host to port 3306 inside the container.
+    # - Allows developers to connect using native IDE DB tools (DBeaver, MySQL Workbench).
+    ports:
+      - "3306:3306"
+      
+    # Environment variables to initialize MySQL instance.
+    # - MYSQL_ROOT_PASSWORD: Sets superuser password.
+    # - MYSQL_DATABASE: Auto-creates 'minomp_db' database on container launch.
+    # - MYSQL_USER / MYSQL_PASSWORD: Creates a dedicated non-root database administrator account.
+    environment:
+      - MYSQL_ROOT_PASSWORD=root_password
+      - MYSQL_DATABASE=minomp_db
+      - MYSQL_USER=minomp_user
+      - MYSQL_PASSWORD=minomp_password
+      
+    # Volumes mapping to preserve state.
+    # - Persists MySQL data on the host machine across container lifecycles.
+    # - Avoids data loss when containers are stopped, rebuilt, or deleted.
+    volumes:
+      - minomp-db-data:/var/lib/mysql
+      
+    # Always restart database if it stops unexpectedly or if docker system restarts.
+    restart: always
+    
+    # Healthcheck configuration to determine when MySQL is ready.
+    # - command: mysqladmin ping checks if MySQL service is responding.
+    # - interval: runs check every 10 seconds.
+    # - timeout: fails check if it takes over 5 seconds.
+    # - retries: marks container as unhealthy after 3 consecutive failures.
+    healthcheck:
+      test: ["CMD", "mysqladmin", "ping", "-h", "localhost", "-u", "root", "-proot_password"]
+      interval: 10s
+      timeout: 5s
+      retries: 3
+      start_period: 15s
+      
+    # Assign to shared bridge network.
+    networks:
+      - minomp-network
+
+# ------------------------------------------------------------------------------
+# Networks Definition
+# ------------------------------------------------------------------------------
+# - Bridge network allows isolated DNS lookup and private communication between services.
+# - Containers resolve each other using their service names (e.g. http://minomp-db:3306).
+networks:
+  minomp-network:
+    driver: bridge
+
+# ------------------------------------------------------------------------------
+# Volumes Definition
+# ------------------------------------------------------------------------------
+# - Named volume for database persistence, managed by the Docker Engine.
+volumes:
+  minomp-db-data:
+    driver: local
