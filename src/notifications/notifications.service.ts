@@ -8,7 +8,7 @@ import { RespDesc, RespStatusCodes } from '../common/constants/app.messages';
 export class NotificationsService {
   private readonly logger = new Logger(NotificationsService.name);
 
-  constructor(private readonly firebaseService: FirebaseService) {}
+  constructor(private readonly firebaseService: FirebaseService) { }
 
   async sendPush(dto: SendNotificationDto) {
     const message: admin.messaging.Message = {
@@ -27,12 +27,14 @@ export class NotificationsService {
     };
 
     try {
-      const response = await this.firebaseService.getMessaging().send(message);
-      this.logger.log(`Notification sent successfully: ${response}`);
-      return { resp_code: RespStatusCodes.Success ,resp_message: RespDesc.Success,data:[{title:dto.title,message:dto.body}]};
+      // const response = await this.firebaseService.getMessaging().send(message);
+      // this.logger.log(`Notification sent successfully: ${response}`);
+      // return { resp_code: RespStatusCodes.Success ,resp_message: RespDesc.Success,data:[{title:dto.title,message:dto.body}]};
+      // Temporary we have commented that service
+      return { resp_code: RespStatusCodes.Failed, resp_message: 'Temporary we have commented that service', data: [] };
     } catch (error) {
       this.logger.error('Error sending push', error);
-      return { resp_code: RespStatusCodes.Failed, resp_message: RespDesc.Failed ,Errormsg:error};
+      return { resp_code: RespStatusCodes.Failed, resp_message: RespDesc.Failed, Errormsg: error };
     }
   }
 }
